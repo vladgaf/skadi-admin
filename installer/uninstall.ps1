@@ -1,4 +1,4 @@
-# Удаление Skadi Admin. Запускать от имени администратора.
+﻿# Удаление Skadi Admin. Запускать от имени администратора.
 $ErrorActionPreference = "Stop"
 
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
