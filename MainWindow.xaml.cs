@@ -53,6 +53,7 @@ public partial class MainWindow : Window
             !ConfigService.Config.AllRestrictionsDisabled;
         ConfigService.Save();
         WallpaperGuard.Apply();
+        WifiMonitor.Check();
         Log.Info($"Все ограничения: {(ConfigService.Config.AllRestrictionsDisabled ? "ВЫКЛ" : "ВКЛ")}");
         UpdateToggleButton();
     }
@@ -138,6 +139,7 @@ public partial class MainWindow : Window
         ConfigService.Config.Rules = _rules.ToList();
         ConfigService.Save();
         WallpaperGuard.Apply();
+        WifiMonitor.Check();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
