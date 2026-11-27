@@ -3,6 +3,7 @@
 # Program Files, автозагрузку через Планировщик задач для всех пользователей.
 
 $ErrorActionPreference = "Stop"
+Start-Transcript -Path "$env:TEMP\skadi-install.log" -Force | Out-Null
 
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host "Запустите скрипт от имени администратора." -ForegroundColor Red
@@ -59,4 +60,5 @@ Write-Host ""
 Write-Host "Готово! Skadi Admin установлен и работает в трее." -ForegroundColor Green
 Write-Host "Конфиг и лог: $env:ProgramData\SkadiAdmin"
 Write-Host "Пароли по умолчанию: admin / senior - смените их при первом входе!"
+Stop-Transcript | Out-Null
 pause
