@@ -1,4 +1,4 @@
-﻿# Требует запуска от имени администратора.
+# Требует запуска от имени администратора.
 # Устанавливает Skadi Admin: .NET 8 Desktop Runtime (если нет), файлы в
 # Program Files, автозагрузку через Планировщик задач для всех пользователей.
 
@@ -48,7 +48,10 @@ Copy-Item -Path "$SourceDir\app\*" -Destination $InstallDir -Recurse -Force
 Write-Host "[3/4] Добавляю в автозагрузку..." -ForegroundColor Yellow
 $action = New-ScheduledTaskAction -Execute "$InstallDir\SkadiAdmin.exe"
 $trigger = New-ScheduledTaskTrigger -AtLogOn
-$principal = New-ScheduledTaskPrincipal -GroupId "BUILTIN\Users" -RunLevel Highest
+# Имя группы Users локализовано (на русской Windows - "Пользователи"),
+# поэтому берём его через общеизвестный SID S-1-5-32-545
+$usersGroup = ([System.Security.Principal.SecurityIdentifier]"S-1-5-32-545").Translate([System.Security.Principal.NTAccount]).Value
+$principal = New-ScheduledTaskPrincipal -GroupId $usersGroup -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 
