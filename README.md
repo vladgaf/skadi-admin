@@ -2,7 +2,7 @@
 
 Трей-агент для Windows, который ограничивает действия учеников за учебными компьютерами. Работает в трее, запускается автоматически, управляется учителем по паролю или флешке-ключу.
 
-![icon](icon.png)
+![icon](src/SkadiAdmin/Resources/icon.png)
 
 ## Возможности
 
@@ -59,23 +59,26 @@
 ## Сборка из исходников
 
 ```bash
-dotnet build -c Release
+dotnet build src/SkadiAdmin -c Release
 ```
 
 Требуется .NET 8 SDK. Стек: C#, WPF, WMI (`System.Management`).
 
 ## Структура проекта
 
-| Файл | Назначение |
-|---|---|
-| `App.xaml.cs` | трей, автозапуск модулей, единый экземпляр |
-| `ConfigService.cs` | конфиг, дефолтные правила |
-| `RuleEngine.cs` | WMI-мониторинг процессов |
-| `WifiMonitor.cs` | контроль Wi-Fi |
-| `ExplorerGuard.cs` | хук клавиатуры для Проводника |
-| `WallpaperGuard.cs` | политика запрета смены обоев |
-| `UsbKeyAuth.cs` / `UsbKeyMonitor.cs` | флешка-ключ учителя |
-| `BlockedWindow` | окно «Действие запрещено» |
+```
+├── src/SkadiAdmin/          исходный код (WPF, .NET 8)
+│   ├── Core/                конфиг (ConfigService), лог (Log)
+│   ├── Modules/             движки защиты: RuleEngine (процессы, WMI),
+│   │                        WifiMonitor, ExplorerGuard, WallpaperGuard,
+│   │                        UsbKeyAuth / UsbKeyMonitor (флешка-ключ)
+│   ├── Views/               окна: MainWindow, LoginWindow, AddRuleWindow,
+│   │                        BlockedWindow («Действие запрещено»)
+│   └── Resources/           логотип (icon.png, icon.ico)
+├── installer/               install.bat / install.ps1 / uninstall.ps1
+├── PRODUCT.md               продуктовый контекст (impeccable)
+└── DESIGN.md                дизайн-токены (impeccable)
+```
 
 ## Лицензия
 

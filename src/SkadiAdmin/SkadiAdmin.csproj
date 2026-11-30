@@ -10,11 +10,11 @@
     <AssemblyName>SkadiAdmin</AssemblyName>
     <RootNamespace>SkadiAdmin</RootNamespace>
     <SingleProject>true</SingleProject>
-    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
-    <Resource Include="icon.png" />
+    <Resource Include="Resources\icon.png" />
   </ItemGroup>
 
   <ItemGroup>

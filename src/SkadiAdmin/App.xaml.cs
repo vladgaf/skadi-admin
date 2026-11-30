@@ -110,7 +110,7 @@ public partial class App : System.Windows.Application
     /// <summary>Загружает логотип из встроенного ресурса для трея и окон.</summary>
     public static Icon LoadLogoIcon()
     {
-        var uri = new Uri("pack://application:,,,/icon.png");
+        var uri = new Uri("pack://application:,,,/Resources/icon.png");
         var streamInfo = System.Windows.Application.GetResourceStream(uri);
         using var bitmap = new Bitmap(streamInfo!.Stream);
         return Icon.FromHandle(bitmap.GetHicon());
@@ -118,7 +118,7 @@ public partial class App : System.Windows.Application
 
     public static System.Windows.Media.Imaging.BitmapImage LoadLogoImage()
     {
-        var uri = new Uri("pack://application:,,,/icon.png");
+        var uri = new Uri("pack://application:,,,/Resources/icon.png");
         var image = new System.Windows.Media.Imaging.BitmapImage();
         image.BeginInit();
         image.UriSource = uri;

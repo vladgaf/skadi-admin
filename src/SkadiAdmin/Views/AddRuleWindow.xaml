@@ -4,7 +4,7 @@
         Title="Новое правило" Width="420" SizeToContent="Height"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         Background="{StaticResource BgBase}"
-        Icon="pack://application:,,,/icon.png">
+        Icon="pack://application:,,,/Resources/icon.png">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
