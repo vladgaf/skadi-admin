@@ -52,7 +52,14 @@ public partial class LoginWindow : Window
             DialogResult = true;
             Close();
             if (!_requireMaster)
-                new MainWindow(isMaster: true).Show();
+            {
+                Log.Info("Вход по мастер-паролю (учитель).");
+                ReportQueue.Enqueue("emergency_access", "password", "teacher");
+                var window = new MainWindow(isMaster: true);
+                window.Closed += (_, _) =>
+                    ReportQueue.Enqueue("emergency_access_end", "password", "teacher");
+                window.Show();
+            }
             return;
         }
 
@@ -60,7 +67,12 @@ public partial class LoginWindow : Window
         {
             DialogResult = true;
             Close();
-            new MainWindow(isMaster: false).Show();
+            Log.Info("Вход по паролю старшего.");
+            ReportQueue.Enqueue("emergency_access", "password", "senior");
+            var seniorWindow = new MainWindow(isMaster: false);
+            seniorWindow.Closed += (_, _) =>
+                ReportQueue.Enqueue("emergency_access_end", "password", "senior");
+            seniorWindow.Show();
             return;
         }
 

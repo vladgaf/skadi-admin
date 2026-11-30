@@ -1,7 +1,7 @@
 <Window x:Class="SkadiAdmin.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Skadi Admin" Width="640" Height="560"
+        Title="Skadi Admin" Width="640" Height="680"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBase}"
         Icon="pack://application:,,,/Resources/icon.png">
@@ -10,6 +10,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -115,7 +116,25 @@
             </Grid>
         </GroupBox>
 
-        <Button Grid.Row="5" Content="Закрыть" Width="110" Height="32"
+        <!-- Управление брандмауэром — только учитель -->
+        <GroupBox x:Name="FirewallBox" Grid.Row="5" Header="Интернет (брандмауэр)"
+                  Padding="12" Margin="0,14,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="FirewallStatus" FontSize="13"/>
+                    <TextBlock x:Name="FirewallSubnet" FontSize="12" Margin="0,2,0,0"
+                               Foreground="{StaticResource TextMuted}"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="Пересоздать по текущей сети"
+                        Height="32" Click="RecreateFirewall_Click"/>
+            </Grid>
+        </GroupBox>
+
+        <Button Grid.Row="6" Content="Закрыть" Width="110" Height="32"
                 HorizontalAlignment="Right" Margin="0,14,0,0" Click="Close_Click"/>
     </Grid>
 </Window>

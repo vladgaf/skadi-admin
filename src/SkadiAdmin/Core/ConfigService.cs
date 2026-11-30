@@ -8,7 +8,20 @@ public class AppConfig
     public string MasterPassword { get; set; } = "admin";
     public string SeniorPassword { get; set; } = "senior";
     public bool AllRestrictionsDisabled { get; set; }
+    public int ConfigVersion { get; set; } = 1;
+    public NetworkRulesConfig NetworkRules { get; set; } = new();
     public List<Rule> Rules { get; set; } = new();
+}
+
+public class NetworkRulesConfig
+{
+    public string BlockRule { get; set; } = "Skadi_Block_External";
+    public string AllowRule { get; set; } = "Skadi_Allow_Local";
+    public string LocalSubnet { get; set; } = "";
+    public string? ServerIp { get; set; }
+
+    /// <summary>true, когда установщик создал правила брандмауэра.</summary>
+    public bool Enabled { get; set; }
 }
 
 public class Rule
@@ -53,6 +66,8 @@ public static class ConfigService
             {
                 Config = JsonSerializer.Deserialize<AppConfig>(
                     File.ReadAllText(ConfigPath)) ?? new AppConfig();
+                // Секция могла отсутствовать в старых конфигах.
+                Config.NetworkRules ??= new NetworkRulesConfig();
                 return;
             }
             catch
@@ -73,11 +88,15 @@ public static class ConfigService
         File.WriteAllText(ConfigPath, json);
     }
 
+    /// <summary>Инкремент версии конфига при изменениях из UI.</summary>
+    public static void BumpVersion() => Config.ConfigVersion++;
+
     private static AppConfig CreateDefault() => new()
     {
         Rules =
         {
-            new Rule { Name = "Запрет Wi-Fi", Type = RuleType.Wifi },
+            new Rule { Name = "Ограничение интернета (локальная сеть доступна)",
+                Type = RuleType.Wifi },
             new Rule { Name = "Запрет установщиков (.msi)", Type = RuleType.Extension, Target = ".msi" },
             new Rule { Name = "Запрет удаления/перемещения файлов в Проводнике",
                 Type = RuleType.ExplorerFileOps },

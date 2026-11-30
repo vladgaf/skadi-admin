@@ -24,11 +24,13 @@ public partial class MainWindow : Window
             RulesGrid.IsEnabled = false;
             RuleButtons.Visibility = Visibility.Collapsed;
             PasswordsBox.Visibility = Visibility.Collapsed;
+            FirewallBox.Visibility = Visibility.Collapsed;
         }
         else
         {
             MasterPasswordBox.Password = ConfigService.Config.MasterPassword;
             SeniorPasswordBox.Password = ConfigService.Config.SeniorPassword;
+            UpdateFirewallStatus();
         }
 
         UpdateToggleButton();
@@ -51,9 +53,10 @@ public partial class MainWindow : Window
     {
         ConfigService.Config.AllRestrictionsDisabled =
             !ConfigService.Config.AllRestrictionsDisabled;
+        ConfigService.BumpVersion();
         ConfigService.Save();
         WallpaperGuard.Apply();
-        WifiMonitor.Check();
+        NetworkGuard.Check();
         Log.Info($"Все ограничения: {(ConfigService.Config.AllRestrictionsDisabled ? "ВЫКЛ" : "ВКЛ")}");
         UpdateToggleButton();
     }
@@ -128,18 +131,56 @@ public partial class MainWindow : Window
 
         ConfigService.Config.MasterPassword = master;
         ConfigService.Config.SeniorPassword = senior;
+        ConfigService.BumpVersion();
         ConfigService.Save();
         Log.Info("Пароли изменены.");
         System.Windows.MessageBox.Show(this, "Пароли сохранены.",
             "Skadi Admin", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    private void UpdateFirewallStatus()
+    {
+        var nr = ConfigService.Config.NetworkRules;
+        if (!nr.Enabled)
+        {
+            FirewallStatus.Text = "Правила брандмауэра не созданы";
+            FirewallSubnet.Text = "Создайте их кнопкой справа или установщиком.";
+            return;
+        }
+
+        bool active = NetworkGuard.IsEnabled();
+        FirewallStatus.Text = active
+            ? "Интернет ограничен (правила включены)"
+            : "Интернет разрешён (правила выключены)";
+        FirewallSubnet.Text = string.IsNullOrEmpty(nr.LocalSubnet)
+            ? "Подсеть не определена"
+            : $"Локальная подсеть: {nr.LocalSubnet}" +
+              (string.IsNullOrWhiteSpace(nr.ServerIp) ? "" : $", сервер: {nr.ServerIp}");
+    }
+
+    private void RecreateFirewall_Click(object sender, RoutedEventArgs e)
+    {
+        if (NetworkGuard.RecreateForCurrentNetwork())
+        {
+            System.Windows.MessageBox.Show(this, "Правила брандмауэра пересозданы.",
+                "Skadi Admin", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else
+        {
+            System.Windows.MessageBox.Show(this,
+                "Не удалось пересоздать правила. Подробности в skadi.log.",
+                "Skadi Admin", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        UpdateFirewallStatus();
+    }
+
     private void SyncAndSave()
     {
         ConfigService.Config.Rules = _rules.ToList();
+        ConfigService.BumpVersion();
         ConfigService.Save();
         WallpaperGuard.Apply();
-        WifiMonitor.Check();
+        NetworkGuard.Check();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

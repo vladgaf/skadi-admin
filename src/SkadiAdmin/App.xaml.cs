@@ -60,12 +60,12 @@ public partial class App : System.Windows.Application
 
         try
         {
-            WifiMonitor.Start();
-            Log.Info("WifiMonitor запущен.");
+            NetworkGuard.Start();
+            Log.Info("NetworkGuard запущен.");
         }
         catch (Exception ex)
         {
-            Log.Error("Ошибка запуска WifiMonitor", ex);
+            Log.Error("Ошибка запуска NetworkGuard", ex);
         }
 
         try

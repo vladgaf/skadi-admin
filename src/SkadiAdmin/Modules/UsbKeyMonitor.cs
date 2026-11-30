@@ -29,9 +29,17 @@ public static class UsbKeyMonitor
         _keyWasPresent = present;
         ConfigService.UsbOverrideActive = present;
         WallpaperGuard.Apply();
+        NetworkGuard.Check();
 
-        Log.Info(present
-            ? "Флешка учителя подключена, ограничения временно выключены."
-            : "Флешка учителя извлечена, ограничения включены обратно.");
+        if (present)
+        {
+            Log.Info("Флешка учителя подключена, ограничения временно выключены.");
+            ReportQueue.Enqueue("emergency_access", "usb", "teacher");
+        }
+        else
+        {
+            Log.Info("Флешка учителя извлечена, ограничения включены обратно.");
+            ReportQueue.Enqueue("emergency_access_end", "usb", "teacher");
+        }
     }
 }
