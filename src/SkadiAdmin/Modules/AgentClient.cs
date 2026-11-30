@@ -1,0 +1,231 @@
+using System.IO;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace SkadiAdmin;
+
+/// <summary>
+/// Клиент учительского сервера: регистрация, вытягивание конфига (раз в ~7 с),
+/// heartbeat + батч событий (раз в 30 с). Управление только исходящими
+/// запросами с токеном машины (DPAPI в agent.token).
+/// </summary>
+public static class AgentClient
+{
+    private const string AgentVersion = "0.0.2";
+    private static readonly TimeSpan ConfigInterval = TimeSpan.FromSeconds(7);
+    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(30);
+
+    private static readonly string TokenPath =
+        Path.Combine(ConfigService.DataDir, "agent.token");
+
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
+
+    private static DispatcherTimer? _configTimer;
+    private static DispatcherTimer? _heartbeatTimer;
+    private static string? _token;
+    private static string? _restartReason = "startup";
+    private static bool _registered;
+
+    public static string MachineId { get; private set; } = "";
+
+    public static void Start()
+    {
+        var cfg = ConfigService.Config;
+        if (string.IsNullOrWhiteSpace(cfg.ServerUrl))
+        {
+            Log.Info("AgentClient: сервер не задан, локальный режим.");
+            return;
+        }
+
+        Http.BaseAddress = new Uri(cfg.ServerUrl.TrimEnd('/') + "/");
+        MachineId = GetMachineId();
+        LoadToken();
+
+        _configTimer = new DispatcherTimer { Interval = ConfigInterval };
+        _configTimer.Tick += async (_, _) => await Safe(PullConfig);
+        _configTimer.Start();
+
+        _heartbeatTimer = new DispatcherTimer { Interval = HeartbeatInterval };
+        _heartbeatTimer.Tick += async (_, _) => await Safe(Heartbeat);
+        _heartbeatTimer.Start();
+
+        _ = Safe(PullConfig);
+        Log.Info($"AgentClient запущен (сервер {cfg.ServerUrl}, machine {MachineId}).");
+    }
+
+    private static async Task Safe(Func<Task> action)
+    {
+        try { await action(); }
+        catch (Exception ex) { Log.Error("AgentClient", ex); }
+    }
+
+    private static string GetMachineId()
+    {
+        try
+        {
+            return Registry.GetValue(
+                @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography",
+                "MachineGuid", "")?.ToString() ?? Environment.MachineName;
+        }
+        catch
+        {
+            return Environment.MachineName;
+        }
+    }
+
+    // ---------- Токен (DPAPI) ----------
+
+    private static void LoadToken()
+    {
+        try
+        {
+            if (!File.Exists(TokenPath)) return;
+            var bytes = ProtectedData.Unprotect(
+                Convert.FromBase64String(File.ReadAllText(TokenPath)),
+                null, DataProtectionScope.LocalMachine);
+            _token = Encoding.UTF8.GetString(bytes);
+            _registered = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("AgentClient: не удалось прочитать токен, перерегистрация", ex);
+            _token = null;
+        }
+    }
+
+    private static void SaveToken(string token)
+    {
+        var bytes = ProtectedData.Protect(
+            Encoding.UTF8.GetBytes(token), null, DataProtectionScope.LocalMachine);
+        Directory.CreateDirectory(ConfigService.DataDir);
+        File.WriteAllText(TokenPath, Convert.ToBase64String(bytes));
+    }
+
+    // ---------- API ----------
+
+    private static async Task Register()
+    {
+        var response = await Http.PostAsJsonAsync("api/agents/register", new
+        {
+            machineId = MachineId,
+            hostname = Environment.MachineName,
+            version = AgentVersion
+        });
+        response.EnsureSuccessStatusCode();
+
+        var doc = await response.Content.ReadFromJsonAsync<JsonElement>();
+        _token = doc.GetProperty("token").GetString();
+        if (_token != null)
+        {
+            SaveToken(_token);
+            _registered = true;
+            Log.Info("AgentClient: зарегистрирован на сервере.");
+        }
+    }
+
+    private static async Task PullConfig()
+    {
+        if (!_registered)
+        {
+            await Register();
+            if (!_registered) return;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/agents/config");
+        request.Headers.Authorization = new("Bearer", _token);
+        var response = await Http.SendAsync(request);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            _registered = false; // токен протух — перерегистрируемся на следующем цикле
+            return;
+        }
+        response.EnsureSuccessStatusCode();
+
+        var doc = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var cfg = ConfigService.Config;
+
+        // Серверная разблокировка с TTL.
+        if (doc.TryGetProperty("override", out var ov) &&
+            ov.ValueKind == JsonValueKind.Object &&
+            ov.TryGetProperty("until", out var until))
+        {
+            cfg.UnlockUntil = until.GetDateTime();
+        }
+        else
+        {
+            cfg.UnlockUntil = null;
+        }
+
+        // Правила обновляем только при расхождении версий.
+        int version = doc.GetProperty("version").GetInt32();
+        if (version != cfg.ProfileVersion && doc.TryGetProperty("rules", out var rules))
+        {
+            var parsed = rules.Deserialize<List<Rule>>(new JsonSerializerOptions
+            {
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+                PropertyNameCaseInsensitive = true
+            }) ?? new List<Rule>();
+
+            cfg.Rules = parsed;
+            cfg.ProfileVersion = version;
+            cfg.Source = "server";
+            ConfigService.SaveCache(version, parsed);
+            ConfigService.Save();
+
+            Log.Info($"AgentClient: применён серверный конфиг v{version} " +
+                     $"({parsed.Count} правил).");
+
+            // Правила изменились — переприменяем активные стражи.
+            WallpaperGuard.Apply();
+            NetworkGuard.Check();
+        }
+    }
+
+    private static async Task Heartbeat()
+    {
+        if (!_registered) return;
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/agents/heartbeat")
+        {
+            Content = JsonContent.Create(new
+            {
+                machineId = MachineId,
+                currentVersion = ConfigService.Config.ProfileVersion,
+                restartReason = _restartReason
+            })
+        };
+        request.Headers.Authorization = new("Bearer", _token);
+        var response = await Http.SendAsync(request);
+        if (response.IsSuccessStatusCode)
+            _restartReason = null;
+
+        await FlushReports();
+    }
+
+    private static async Task FlushReports()
+    {
+        var events = ReportQueue.Drain();
+        if (events.Count == 0) return;
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "api/agents/report")
+            {
+                Content = JsonContent.Create(new { machineId = MachineId, events })
+            };
+            request.Headers.Authorization = new("Bearer", _token);
+            var response = await Http.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+                ReportQueue.Restore(events);
+        }
+        catch
+        {
+            ReportQueue.Restore(events); // offline — вернём в очередь
+        }
+    }
+}

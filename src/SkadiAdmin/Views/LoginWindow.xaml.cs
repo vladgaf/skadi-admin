@@ -54,10 +54,10 @@ public partial class LoginWindow : Window
             if (!_requireMaster)
             {
                 Log.Info("Вход по мастер-паролю (учитель).");
-                ReportQueue.Enqueue("emergency_access", "password", "teacher");
+                ReportQueue.Enqueue("emergency_access", new { accessType = "password", role = "teacher", configVersion = ConfigService.Config.ConfigVersion });
                 var window = new MainWindow(isMaster: true);
                 window.Closed += (_, _) =>
-                    ReportQueue.Enqueue("emergency_access_end", "password", "teacher");
+                    ReportQueue.Enqueue("emergency_access_end", new { accessType = "password", role = "teacher", configVersion = ConfigService.Config.ConfigVersion });
                 window.Show();
             }
             return;
@@ -68,10 +68,10 @@ public partial class LoginWindow : Window
             DialogResult = true;
             Close();
             Log.Info("Вход по паролю старшего.");
-            ReportQueue.Enqueue("emergency_access", "password", "senior");
+            ReportQueue.Enqueue("emergency_access", new { accessType = "password", role = "senior", configVersion = ConfigService.Config.ConfigVersion });
             var seniorWindow = new MainWindow(isMaster: false);
             seniorWindow.Closed += (_, _) =>
-                ReportQueue.Enqueue("emergency_access_end", "password", "senior");
+                ReportQueue.Enqueue("emergency_access_end", new { accessType = "password", role = "senior", configVersion = ConfigService.Config.ConfigVersion });
             seniorWindow.Show();
             return;
         }

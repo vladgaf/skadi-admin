@@ -89,6 +89,16 @@ public partial class App : System.Windows.Application
 
         UsbKeyMonitor.Start();
         Log.Info("UsbKeyMonitor запущен.");
+
+        try
+        {
+            AgentClient.Start();
+            DiscoveryListener.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Ошибка запуска сетевых модулей", ex);
+        }
     }
 
     private void CreateTrayIcon()
@@ -147,6 +157,7 @@ public partial class App : System.Windows.Application
     {
         RuleEngine.Stop();
         ExplorerGuard.Stop();
+        DiscoveryListener.Stop();
         _trayIcon?.Dispose();
         _mutex?.ReleaseMutex();
         base.OnExit(e);

@@ -10,6 +10,22 @@ public class AppConfig
     public bool AllRestrictionsDisabled { get; set; }
     public int ConfigVersion { get; set; } = 1;
     public NetworkRulesConfig NetworkRules { get; set; } = new();
+
+    /// <summary>Адрес учительского сервера, напр. http://192.168.1.10:5123. Пусто = локальный режим.</summary>
+    public string ServerUrl { get; set; } = "";
+
+    /// <summary>Общий секрет кабинета для discovery.</summary>
+    public string DiscoverySecret { get; set; } = "skadi-classroom";
+
+    /// <summary>Серверная версия профиля, применённая сейчас.</summary>
+    public int ProfileVersion { get; set; }
+
+    /// <summary>Серверная временная разблокировка (UTC).</summary>
+    public DateTime? UnlockUntil { get; set; }
+
+    /// <summary>Источник правил: local | server | cache.</summary>
+    public string Source { get; set; } = "local";
+
     public List<Rule> Rules { get; set; } = new();
 }
 
@@ -48,15 +64,23 @@ public static class ConfigService
             "SkadiAdmin");
 
     private static readonly string ConfigPath = Path.Combine(DataDir, "config.json");
+    private static readonly string CachePath = Path.Combine(DataDir, "config.cache.json");
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+    };
 
     public static AppConfig Config { get; private set; } = new();
 
     /// <summary>Рантайм-перекрытие: пока вставлена флешка учителя, ограничения выключены (в конфиг не пишется).</summary>
     public static bool UsbOverrideActive;
 
-    /// <summary>Итоговое состояние ограничений с учётом кнопки и флешки.</summary>
+    /// <summary>Итоговое состояние ограничений с учётом кнопки, флешки и серверной разблокировки.</summary>
     public static bool RestrictionsDisabled =>
-        Config.AllRestrictionsDisabled || UsbOverrideActive;
+        Config.AllRestrictionsDisabled || UsbOverrideActive ||
+        (Config.UnlockUntil.HasValue && Config.UnlockUntil.Value > DateTime.UtcNow);
 
     public static void Load()
     {
@@ -65,9 +89,10 @@ public static class ConfigService
             try
             {
                 Config = JsonSerializer.Deserialize<AppConfig>(
-                    File.ReadAllText(ConfigPath)) ?? new AppConfig();
+                    File.ReadAllText(ConfigPath), JsonOptions) ?? new AppConfig();
                 // Секция могла отсутствовать в старых конфигах.
                 Config.NetworkRules ??= new NetworkRulesConfig();
+                ApplyCacheIfNeeded();
                 return;
             }
             catch
@@ -83,9 +108,39 @@ public static class ConfigService
     public static void Save()
     {
         Directory.CreateDirectory(DataDir);
-        var json = JsonSerializer.Serialize(Config,
-            new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(ConfigPath, json);
+        File.WriteAllText(ConfigPath, JsonSerializer.Serialize(Config, JsonOptions));
+    }
+
+    /// <summary>Кеш серверного конфига для работы при недоступном сервере.</summary>
+    public static void SaveCache(int version, List<Rule> rules)
+    {
+        Directory.CreateDirectory(DataDir);
+        var cache = new { version, rules };
+        File.WriteAllText(CachePath, JsonSerializer.Serialize(cache, JsonOptions));
+    }
+
+    /// <summary>Если правила пришли с сервера, а сервер недоступен — работаем на кеше.</summary>
+    private static void ApplyCacheIfNeeded()
+    {
+        if (Config.Source == "local" || !File.Exists(CachePath))
+            return;
+
+        try
+        {
+            var cache = JsonDocument.Parse(File.ReadAllText(CachePath)).RootElement;
+            int cacheVersion = cache.GetProperty("version").GetInt32();
+            var rules = cache.GetProperty("rules")
+                .Deserialize<List<Rule>>(JsonOptions) ?? new List<Rule>();
+
+            Config.Rules = rules;
+            Config.ProfileVersion = cacheVersion;
+            Config.Source = "cache";
+            Log.Info($"Серверный конфиг применён из кеша (v{cacheVersion}).");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Ошибка чтения кеша конфига", ex);
+        }
     }
 
     /// <summary>Инкремент версии конфига при изменениях из UI.</summary>

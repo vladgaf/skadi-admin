@@ -53,6 +53,7 @@ public static class RuleEngine
             if (match)
             {
                 KillProcess(pid);
+                ReportQueue.Enqueue("blocked", new { process = processName, rule = rule.Name });
                 BlockedWindow.Show($"Запуск «{processName}» запрещён правилом «{rule.Name}».");
                 break;
             }

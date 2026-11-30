@@ -34,12 +34,12 @@ public static class UsbKeyMonitor
         if (present)
         {
             Log.Info("Флешка учителя подключена, ограничения временно выключены.");
-            ReportQueue.Enqueue("emergency_access", "usb", "teacher");
+            ReportQueue.Enqueue("emergency_access", new { accessType = "usb", role = "teacher", configVersion = ConfigService.Config.ConfigVersion });
         }
         else
         {
             Log.Info("Флешка учителя извлечена, ограничения включены обратно.");
-            ReportQueue.Enqueue("emergency_access_end", "usb", "teacher");
+            ReportQueue.Enqueue("emergency_access_end", new { accessType = "usb", role = "teacher", configVersion = ConfigService.Config.ConfigVersion });
         }
     }
 }

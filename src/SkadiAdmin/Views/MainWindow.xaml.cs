@@ -25,12 +25,16 @@ public partial class MainWindow : Window
             RuleButtons.Visibility = Visibility.Collapsed;
             PasswordsBox.Visibility = Visibility.Collapsed;
             FirewallBox.Visibility = Visibility.Collapsed;
+            ServerBox.Visibility = Visibility.Collapsed;
         }
         else
         {
             MasterPasswordBox.Password = ConfigService.Config.MasterPassword;
             SeniorPasswordBox.Password = ConfigService.Config.SeniorPassword;
+            ServerUrlBox.Text = ConfigService.Config.ServerUrl;
+            SecretBox.Text = ConfigService.Config.DiscoverySecret;
             UpdateFirewallStatus();
+            UpdateServerStatus();
         }
 
         UpdateToggleButton();
@@ -172,6 +176,30 @@ public partial class MainWindow : Window
                 "Skadi Admin", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         UpdateFirewallStatus();
+    }
+
+    private void UpdateServerStatus()
+    {
+        var cfg = ConfigService.Config;
+        ServerStatus.Text = string.IsNullOrWhiteSpace(cfg.ServerUrl)
+            ? "Локальный режим (сервер не задан)."
+            : $"Источник правил: {cfg.Source}, профиль v{cfg.ProfileVersion}" +
+              (cfg.UnlockUntil.HasValue && cfg.UnlockUntil > DateTime.UtcNow
+                  ? $", разблокирована до {cfg.UnlockUntil.Value.ToLocalTime():HH:mm}"
+                  : "");
+    }
+
+    private void SaveServer_Click(object sender, RoutedEventArgs e)
+    {
+        ConfigService.Config.ServerUrl = ServerUrlBox.Text.Trim();
+        ConfigService.Config.DiscoverySecret = SecretBox.Text.Trim();
+        ConfigService.BumpVersion();
+        ConfigService.Save();
+        Log.Info($"Сервер обновлён: {ConfigService.Config.ServerUrl}");
+        System.Windows.MessageBox.Show(this,
+            "Настройки сервера сохранены. Перезапустите агент для подключения.",
+            "Skadi Admin", MessageBoxButton.OK, MessageBoxImage.Information);
+        UpdateServerStatus();
     }
 
     private void SyncAndSave()
