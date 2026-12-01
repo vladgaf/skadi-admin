@@ -94,6 +94,7 @@ public partial class App : System.Windows.Application
         {
             AgentClient.Start();
             DiscoveryListener.Start();
+            ProbeListener.Start();
         }
         catch (Exception ex)
         {
@@ -158,6 +159,7 @@ public partial class App : System.Windows.Application
         RuleEngine.Stop();
         ExplorerGuard.Stop();
         DiscoveryListener.Stop();
+        ProbeListener.Stop();
         _trayIcon?.Dispose();
         _mutex?.ReleaseMutex();
         base.OnExit(e);

@@ -34,7 +34,6 @@ public static class NetworkGuard
         var cfg = ConfigService.Config;
         bool ruleActive = cfg.Rules.Any(r => r.Type == RuleType.Wifi && r.Enabled);
         return ruleActive
-            && cfg.NetworkRules.Enabled
             && !ConfigService.RestrictionsDisabled;
     }
 
@@ -53,6 +52,13 @@ public static class NetworkGuard
     {
         var nr = ConfigService.Config.NetworkRules;
         Log.Info($"NetworkGuard: включаю правила ({nr.BlockRule}, {nr.AllowRule}).");
+        if (SetRulesEnabled(true))
+            return true;
+
+        // Правил нет (установщик их не создал) — пересоздаём сами по текущей сети.
+        Log.Info("NetworkGuard: правила не найдены, пересоздаю по текущей сети.");
+        if (!RecreateForCurrentNetwork())
+            return false;
         return SetRulesEnabled(true);
     }
 
@@ -92,6 +98,11 @@ public static class NetworkGuard
     {
         var cfg = ConfigService.Config;
         var nr = cfg.NetworkRules;
+
+        // Сервер известен агенту — гарантируем, что он останется доступен.
+        if (string.IsNullOrWhiteSpace(nr.ServerIp) &&
+            Uri.TryCreate(cfg.ServerUrl, UriKind.Absolute, out var serverUri))
+            nr.ServerIp = serverUri.Host;
 
         var subnet = GetCurrentSubnet();
         if (subnet is null)

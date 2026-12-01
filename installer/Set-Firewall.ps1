@@ -79,6 +79,18 @@ $blockRemote = Get-ComplementRanges $subnet
 Ensure-Rule "Skadi_Allow_Local" "dir=out action=allow remoteip=`"$subnet`""
 Ensure-Rule "Skadi_Block_External" "dir=out action=block remoteip=`"$blockRemote`""
 
+# Входящие на порт обнаружения: учительский клиент стучится probe-запросом.
+# Включено сразу (в отличие от правил ограничений), только из подсети кабинета.
+$probeRule = "Skadi_Probe_5123"
+$existing = netsh advfirewall firewall show rule name="$probeRule" 2>$null
+if ($existing -match [regex]::Escape($probeRule)) {
+    Write-Log "Правило $probeRule уже существует, пропускаю создание."
+} else {
+    netsh advfirewall firewall add rule name="$probeRule" dir=in action=allow `
+        protocol=TCP localport=5123 remoteip="$subnet" | Out-Null
+    Write-Log "Создано правило $probeRule (включено, подсеть $subnet)."
+}
+
 # --- 3. Секция NetworkRules в config.json (слиянием, не перезаписью) ---
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 if (Test-Path $ConfigPath) {

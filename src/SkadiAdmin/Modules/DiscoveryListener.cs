@@ -73,7 +73,7 @@ public static class DiscoveryListener
     }
 
     /// <summary>Отправитель в одной из локальных подсетей машины?</summary>
-    private static bool IsLocalSubnet(IPAddress remote)
+    public static bool IsLocalSubnet(IPAddress remote)
     {
         try
         {

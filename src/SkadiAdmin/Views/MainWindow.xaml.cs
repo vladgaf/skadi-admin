@@ -18,6 +18,14 @@ public partial class MainWindow : Window
         _rules = new ObservableCollection<Rule>(ConfigService.Config.Rules);
         RulesGrid.ItemsSource = _rules;
 
+        // Серверный конфиг может прийти, когда окно уже открыто.
+        AgentClient.ConfigApplied += () => Dispatcher.Invoke(() =>
+        {
+            _rules.Clear();
+            foreach (var rule in ConfigService.Config.Rules)
+                _rules.Add(rule);
+        });
+
         // Старший может только выключать/включать все ограничения.
         if (!isMaster)
         {

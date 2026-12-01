@@ -31,19 +31,22 @@ public static class AgentClient
     private static string? _restartReason = "startup";
     private static bool _registered;
 
-    public static string MachineId { get; private set; } = "";
+    public static string MachineId { get; } = GetMachineId();
+
+    /// <summary>Серверный конфиг применён — UI может обновить список правил.</summary>
+    public static event Action? ConfigApplied;
 
     public static void Start()
     {
         var cfg = ConfigService.Config;
         if (string.IsNullOrWhiteSpace(cfg.ServerUrl))
         {
-            Log.Info("AgentClient: сервер не задан, локальный режим.");
+            Log.Info("AgentClient: сервер не задан, локальный режим. " +
+                     "Жду probe от учительского клиента.");
             return;
         }
 
         Http.BaseAddress = new Uri(cfg.ServerUrl.TrimEnd('/') + "/");
-        MachineId = GetMachineId();
         LoadToken();
 
         _configTimer = new DispatcherTimer { Interval = ConfigInterval };
@@ -62,6 +65,18 @@ public static class AgentClient
     {
         try { await action(); }
         catch (Exception ex) { Log.Error("AgentClient", ex); }
+    }
+
+    /// <summary>Переподключение к новому серверу (после «кто первый постучался»).</summary>
+    public static void Restart()
+    {
+        _configTimer?.Stop();
+        _heartbeatTimer?.Stop();
+        _configTimer = null;
+        _heartbeatTimer = null;
+        _token = null;
+        _registered = false;
+        Start();
     }
 
     private static string GetMachineId()
@@ -179,6 +194,8 @@ public static class AgentClient
 
             Log.Info($"AgentClient: применён серверный конфиг v{version} " +
                      $"({parsed.Count} правил).");
+
+            ConfigApplied?.Invoke();
 
             // Правила изменились — переприменяем активные стражи.
             WallpaperGuard.Apply();

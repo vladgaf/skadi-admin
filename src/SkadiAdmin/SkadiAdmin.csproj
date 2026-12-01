@@ -11,6 +11,7 @@
     <RootNamespace>SkadiAdmin</RootNamespace>
     <SingleProject>true</SingleProject>
     <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>

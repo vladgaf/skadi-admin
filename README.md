@@ -28,11 +28,23 @@
 
 ## Установка
 
-1. Скачайте и распакуйте архив релиза.
-2. Запустите `install.bat` (сам запросит права администратора).
-3. Установщик скопирует файлы в `C:\Program Files\SkadiAdmin`, создаст правила брандмауэра (выключенные), добавит автозагрузку через Планировщик задач и запустит агент.
+**Установщик (рекомендуется):** `release/SkadiAdmin-Setup-*.exe` (Inno Setup).
+Запросит права администратора, предложит путь установки (по умолчанию
+`C:\Program Files\SkadiAdmin`), создаст правила брандмауэра, добавит
+автозапуск через Планировщик задач (от любого пользователя, с правами
+администратора) и предложит перезагрузить ПК. Удаление — стандартно через
+«Установка и удаление программ».
 
-Удаление: `uninstall.ps1` от имени администратора.
+Сборка установщика из исходников:
+
+```
+dotnet publish src/SkadiAdmin -c Release -r win-x64 --self-contained true -o release\SkadiAdmin
+iscc installer\setup.iss
+```
+
+**Ручная установка (скрипты):** распакуйте архив релиза и запустите
+`install.bat` (сам запросит права администратора). Удаление: `uninstall.ps1`
+от имени администратора.
 
 Требования: Windows 10 (1607+) или Windows 11, 64-bit. Устанавливать .NET не нужно — рантайм встроен в exe (self-contained).
 
@@ -75,7 +87,7 @@ dotnet build src/SkadiAdmin -c Release
 │   ├── Views/               окна: MainWindow, LoginWindow, AddRuleWindow,
 │   │                        BlockedWindow («Действие запрещено»)
 │   └── Resources/           логотип (icon.png, icon.ico)
-├── installer/               install.bat / install.ps1 / uninstall.ps1
+├── installer/               setup.iss (Inno Setup), install.bat / install.ps1 / uninstall.ps1
 ├── PRODUCT.md               продуктовый контекст (impeccable)
 └── DESIGN.md                дизайн-токены (impeccable)
 ```
