@@ -20,6 +20,9 @@ public class AppConfig
     /// <summary>Серверная версия профиля, применённая сейчас.</summary>
     public int ProfileVersion { get; set; }
 
+    /// <summary>Id применённого серверного профиля; null — персональные правила или локальный режим.</summary>
+    public int? ProfileId { get; set; }
+
     /// <summary>Серверная временная разблокировка (UTC).</summary>
     public DateTime? UnlockUntil { get; set; }
 
@@ -54,7 +57,8 @@ public enum RuleType
     Extension,
     Wifi,
     ExplorerFileOps,
-    Wallpaper
+    Wallpaper,
+    ControlPanel
 }
 
 public static class ConfigService
@@ -112,10 +116,10 @@ public static class ConfigService
     }
 
     /// <summary>Кеш серверного конфига для работы при недоступном сервере.</summary>
-    public static void SaveCache(int version, List<Rule> rules)
+    public static void SaveCache(int? profileId, int version, List<Rule> rules)
     {
         Directory.CreateDirectory(DataDir);
-        var cache = new { version, rules };
+        var cache = new { profileId, version, rules };
         File.WriteAllText(CachePath, JsonSerializer.Serialize(cache, JsonOptions));
     }
 
@@ -129,11 +133,14 @@ public static class ConfigService
         {
             var cache = JsonDocument.Parse(File.ReadAllText(CachePath)).RootElement;
             int cacheVersion = cache.GetProperty("version").GetInt32();
+            int? cacheProfileId = cache.TryGetProperty("profileId", out var pid) &&
+                pid.ValueKind == JsonValueKind.Number ? pid.GetInt32() : null;
             var rules = cache.GetProperty("rules")
                 .Deserialize<List<Rule>>(JsonOptions) ?? new List<Rule>();
 
             Config.Rules = rules;
             Config.ProfileVersion = cacheVersion;
+            Config.ProfileId = cacheProfileId;
             Config.Source = "cache";
             Log.Info($"Серверный конфиг применён из кеша (v{cacheVersion}).");
         }
@@ -157,6 +164,8 @@ public static class ConfigService
                 Type = RuleType.ExplorerFileOps },
             new Rule { Name = "Запрет смены фона рабочего стола",
                 Type = RuleType.Wallpaper },
+            new Rule { Name = "Запрет открытия Панели управления",
+                Type = RuleType.ControlPanel },
             new Rule
             {
                 Name = "Запрет Roblox",

@@ -15,7 +15,7 @@ public static class DiscoveryListener
 {
     public const int Port = 5124;
     private const string Probe = "SKADI_DISCOVER:";
-    private const string AgentVersion = "0.0.2";
+    private const string AgentVersion = "0.0.4";
 
     private static readonly TimeSpan RateLimit = TimeSpan.FromSeconds(1);
     private static readonly Dictionary<string, DateTime> _lastReply = new();

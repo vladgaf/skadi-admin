@@ -47,6 +47,9 @@ public static class RuleEngine
                         StringComparison.OrdinalIgnoreCase)),
                 // .msi запускается через msiexec.exe — блокируем сам msiexec
                 RuleType.Extension => IsExtensionMatch(processName, rule.Target),
+                // Панель управления — control.exe, цели нет
+                RuleType.ControlPanel => processName.Equals("control.exe",
+                    StringComparison.OrdinalIgnoreCase),
                 _ => false
             };
 

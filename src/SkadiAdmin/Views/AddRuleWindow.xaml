@@ -26,6 +26,7 @@
             <ComboBoxItem Content="Запрет Wi-Fi" Tag="Wifi"/>
             <ComboBoxItem Content="Запрет удаления/перемещения в Проводнике" Tag="ExplorerFileOps"/>
             <ComboBoxItem Content="Запрет смены фона рабочего стола" Tag="Wallpaper"/>
+            <ComboBoxItem Content="Запрет открытия Панели управления" Tag="ControlPanel"/>
         </ComboBox>
 
         <StackPanel x:Name="TargetPanel" Grid.Row="4">

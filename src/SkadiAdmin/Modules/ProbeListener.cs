@@ -15,7 +15,7 @@ public static class ProbeListener
 {
     public const int Port = 5123;
     private const string ProbePrefix = "SKADI-PROBE ";
-    private const string AgentVersion = "0.0.2";
+    private const string AgentVersion = "0.0.4";
 
     private static CancellationTokenSource? _cts;
 

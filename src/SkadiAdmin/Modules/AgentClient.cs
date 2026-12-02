@@ -16,7 +16,7 @@ namespace SkadiAdmin;
 /// </summary>
 public static class AgentClient
 {
-    private const string AgentVersion = "0.0.2";
+    private const string AgentVersion = "0.0.4";
     private static readonly TimeSpan ConfigInterval = TimeSpan.FromSeconds(7);
     private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(30);
 
@@ -123,6 +123,20 @@ public static class AgentClient
 
     // ---------- API ----------
 
+    /// <summary>Запрос к серверу с токеном машины (для FileSync и др.).</summary>
+    internal static async Task<HttpResponseMessage> SendAuthedAsync(
+        HttpMethod method, string url,
+        HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead,
+        HttpContent? content = null)
+    {
+        if (!_registered)
+            throw new InvalidOperationException("агент не зарегистрирован на сервере");
+
+        using var request = new HttpRequestMessage(method, url) { Content = content };
+        request.Headers.Authorization = new("Bearer", _token);
+        return await Http.SendAsync(request, completion);
+    }
+
     private static async Task Register()
     {
         var response = await Http.PostAsJsonAsync("api/agents/register", new
@@ -176,9 +190,20 @@ public static class AgentClient
             cfg.UnlockUntil = null;
         }
 
-        // Правила обновляем только при расхождении версий.
+        // Партия файлов от учителя (если есть) — скачиваем в фоне.
+        if (doc.TryGetProperty("files", out var filesEl) &&
+            filesEl.ValueKind == JsonValueKind.Object)
+        {
+            FileSync.HandlePending(filesEl);
+        }
+
+        // Правила обновляем при смене профиля или расхождении версий
+        // (у разных профилей версии могут совпадать).
         int version = doc.GetProperty("version").GetInt32();
-        if (version != cfg.ProfileVersion && doc.TryGetProperty("rules", out var rules))
+        int? profileId = doc.TryGetProperty("profileId", out var pidEl) &&
+            pidEl.ValueKind == JsonValueKind.Number ? pidEl.GetInt32() : null;
+        if ((version != cfg.ProfileVersion || profileId != cfg.ProfileId) &&
+            doc.TryGetProperty("rules", out var rules))
         {
             var parsed = rules.Deserialize<List<Rule>>(new JsonSerializerOptions
             {
@@ -188,12 +213,14 @@ public static class AgentClient
 
             cfg.Rules = parsed;
             cfg.ProfileVersion = version;
+            cfg.ProfileId = profileId;
             cfg.Source = "server";
-            ConfigService.SaveCache(version, parsed);
+            ConfigService.SaveCache(profileId, version, parsed);
             ConfigService.Save();
 
-            Log.Info($"AgentClient: применён серверный конфиг v{version} " +
-                     $"({parsed.Count} правил).");
+            Log.Info($"AgentClient: применён серверный конфиг " +
+                     $"(профиль {profileId?.ToString() ?? "персональный"}, v{version}, " +
+                     $"{parsed.Count} правил).");
 
             ConfigApplied?.Invoke();
 
