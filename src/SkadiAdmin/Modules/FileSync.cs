@@ -36,12 +36,15 @@ public static class FileSync
         if (entries.Count == 0)
             return;
 
+        var keepMaterials = files.TryGetProperty("keepMaterials", out var keep)
+            && keep.GetBoolean();
+
         _activeBatch = batchId;
         _ = Task.Run(async () =>
         {
             try
             {
-                await DownloadBatch(batchId, entries);
+                await DownloadBatch(batchId, entries, keepMaterials);
             }
             finally
             {
@@ -50,7 +53,8 @@ public static class FileSync
         });
     }
 
-    private static async Task DownloadBatch(string batchId, List<FileEntry> entries)
+    private static async Task DownloadBatch(
+        string batchId, List<FileEntry> entries, bool keepMaterials)
     {
         var total = entries.Sum(e => e.Size);
         Log.Info($"FileSync: приём партии {batchId} ({entries.Count} файлов, {total} байт).");
@@ -58,7 +62,7 @@ public static class FileSync
         string materialsDir;
         try
         {
-            materialsDir = PrepareMaterialsDir();
+            materialsDir = PrepareMaterialsDir(keepMaterials);
         }
         catch (Exception ex)
         {
@@ -70,6 +74,12 @@ public static class FileSync
         long done = 0;
         foreach (var entry in entries)
         {
+            if (entry.Name.EndsWith('/')) // пустая папка — просто создаём
+            {
+                Directory.CreateDirectory(LocalPath(materialsDir, entry.Name));
+                continue;
+            }
+
             var ok = false;
             for (var attempt = 1; attempt <= MaxAttempts && !ok; attempt++)
             {
@@ -104,13 +114,14 @@ public static class FileSync
         ShowNotification();
     }
 
-    /// <summary>Очищает (или создаёт) папку «Материалы» на рабочем столе.</summary>
-    private static string PrepareMaterialsDir()
+    /// <summary>Очищает (или создаёт) папку «Материалы» на рабочем столе.
+    /// В режиме keep старое содержимое сохраняется — новые файлы просто добавляются.</summary>
+    private static string PrepareMaterialsDir(bool keep)
     {
         var dir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
             "Материалы");
-        if (Directory.Exists(dir))
+        if (!keep && Directory.Exists(dir))
             Directory.Delete(dir, recursive: true);
         Directory.CreateDirectory(dir);
         return dir;
@@ -119,9 +130,10 @@ public static class FileSync
     private static async Task DownloadFile(string batchId, FileEntry entry, string dir,
         Func<long, Task> onProgress)
     {
-        var dest = Path.Combine(dir, entry.Name);
+        var dest = LocalPath(dir, entry.Name);
+        Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
         using var response = await AgentClient.SendAuthedAsync(HttpMethod.Get,
-            $"api/agents/files/{batchId}/{Uri.EscapeDataString(entry.Name)}",
+            $"api/agents/files/{batchId}/{Uri.EscapeDataString(entry.Name).Replace("%2F", "/")}",
             HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();
 
@@ -150,10 +162,22 @@ public static class FileSync
 
     private static async Task VerifyHash(FileEntry entry, string dir)
     {
-        await using var stream = File.OpenRead(Path.Combine(dir, entry.Name));
+        await using var stream = File.OpenRead(LocalPath(dir, entry.Name));
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
         if (!hash.Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new IOException("хеш не сошёлся");
+    }
+
+    /// <summary>Строит локальный путь из относительного имени манифеста
+    /// (разделитель '/'), отсекая попытки выйти за пределы папки «Материалы».</summary>
+    private static string LocalPath(string dir, string name)
+    {
+        var relative = name.Replace('/', Path.DirectorySeparatorChar);
+        var path = Path.GetFullPath(Path.Combine(dir, relative));
+        var root = Path.GetFullPath(dir) + Path.DirectorySeparatorChar;
+        if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            throw new IOException($"небезопасное имя файла: {name}");
+        return path;
     }
 
     private static async Task Report(string batchId, long done, long total, string state)
