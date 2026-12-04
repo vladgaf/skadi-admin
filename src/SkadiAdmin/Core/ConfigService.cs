@@ -33,6 +33,12 @@ public class AppConfig
     public string DisplayName { get; set; } = "";
 
     public List<Rule> Rules { get; set; } = new();
+
+    /// <summary>Теневая корзина: лимит зеркалируемого файла, МБ.</summary>
+    public int VaultMaxFileMb { get; set; } = 200;
+
+    /// <summary>Теневая корзина: общий потолок хранилища, МБ.</summary>
+    public int VaultQuotaMb { get; set; } = 2048;
 }
 
 public class NetworkRulesConfig
@@ -61,7 +67,9 @@ public enum RuleType
     Wifi,
     ExplorerFileOps,
     Wallpaper,
-    ControlPanel
+    ControlPanel,
+    PermanentDelete,
+    RecycleVault
 }
 
 public static class ConfigService
@@ -100,6 +108,7 @@ public static class ConfigService
                 // Секция могла отсутствовать в старых конфигах.
                 Config.NetworkRules ??= new NetworkRulesConfig();
                 ApplyDisplayName();
+                MergeDefaultRules();
                 ApplyCacheIfNeeded();
                 return;
             }
@@ -155,6 +164,26 @@ public static class ConfigService
         }
     }
 
+    /// <summary>
+    /// Дополняет существующий локальный конфиг дефолтными правилами, которых
+    /// в нём нет (появились в новых версиях агента). Только для локального
+    /// источника правил — серверный конфиг приходит целиком.
+    /// </summary>
+    private static void MergeDefaultRules()
+    {
+        if (Config.Source != "local")
+            return;
+
+        var names = new HashSet<string>(Config.Rules.Select(r => r.Name));
+        var missing = CreateDefault().Rules.Where(r => !names.Contains(r.Name)).ToList();
+        if (missing.Count == 0)
+            return;
+
+        Config.Rules.AddRange(missing);
+        Save();
+        Log.Info($"Добавлены новые дефолтные правила: {missing.Count} шт.");
+    }
+
     /// <summary>Инкремент версии конфига при изменениях из UI.</summary>
     public static void BumpVersion() => Config.ConfigVersion++;
 
@@ -194,6 +223,10 @@ public static class ConfigService
                 Type = RuleType.Wallpaper },
             new Rule { Name = "Запрет открытия Панели управления",
                 Type = RuleType.ControlPanel },
+            new Rule { Name = "Запрет полного удаления файлов (Shift+Delete)",
+                Type = RuleType.PermanentDelete },
+            new Rule { Name = "Сохранять удалённые файлы для учителя",
+                Type = RuleType.RecycleVault },
             new Rule
             {
                 Name = "Запрет Roblox",

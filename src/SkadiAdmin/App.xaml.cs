@@ -79,6 +79,15 @@ public partial class App : System.Windows.Application
 
         try
         {
+            RecycleVault.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Ошибка запуска RecycleVault", ex);
+        }
+
+        try
+        {
             WallpaperGuard.Start();
             Log.Info("WallpaperGuard запущен.");
         }
@@ -158,6 +167,7 @@ public partial class App : System.Windows.Application
     {
         RuleEngine.Stop();
         ExplorerGuard.Stop();
+        RecycleVault.Stop();
         DiscoveryListener.Stop();
         ProbeListener.Stop();
         _trayIcon?.Dispose();

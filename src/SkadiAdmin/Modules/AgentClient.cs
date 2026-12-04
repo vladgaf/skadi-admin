@@ -203,6 +203,13 @@ public static class AgentClient
             FileSync.HandlePending(filesEl);
         }
 
+        // Команды восстановления из теневой корзины.
+        if (doc.TryGetProperty("restore", out var restoreEl) &&
+            restoreEl.ValueKind == JsonValueKind.Array)
+        {
+            RecycleVault.HandleCommands(restoreEl);
+        }
+
         // Правила обновляем при смене профиля или расхождении версий
         // (у разных профилей версии могут совпадать).
         int version = doc.GetProperty("version").GetInt32();

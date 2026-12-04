@@ -27,6 +27,8 @@
             <ComboBoxItem Content="Запрет удаления/перемещения в Проводнике" Tag="ExplorerFileOps"/>
             <ComboBoxItem Content="Запрет смены фона рабочего стола" Tag="Wallpaper"/>
             <ComboBoxItem Content="Запрет открытия Панели управления" Tag="ControlPanel"/>
+            <ComboBoxItem Content="Запрет полного удаления (Shift+Delete)" Tag="PermanentDelete"/>
+            <ComboBoxItem Content="Сохранять удалённые файлы для учителя" Tag="RecycleVault"/>
         </ComboBox>
 
         <StackPanel x:Name="TargetPanel" Grid.Row="4">
