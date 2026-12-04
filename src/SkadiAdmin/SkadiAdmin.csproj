@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>SkadiAdmin</AssemblyName>
+    <Version>0.1.0</Version>
     <RootNamespace>SkadiAdmin</RootNamespace>
     <SingleProject>true</SingleProject>
     <ApplicationIcon>Resources\icon.ico</ApplicationIcon>

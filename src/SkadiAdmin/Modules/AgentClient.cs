@@ -16,7 +16,12 @@ namespace SkadiAdmin;
 /// </summary>
 public static class AgentClient
 {
-    private const string AgentVersion = "0.0.4";
+    /// <summary>Версия агента — из сборки (csproj Version).</summary>
+    public static readonly string AgentVersion =
+        (System.Reflection.Assembly.GetExecutingAssembly()
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .FirstOrDefault() as System.Reflection.AssemblyInformationalVersionAttribute)
+        ?.InformationalVersion.Split('+')[0] ?? "0.0.0";
     private static readonly TimeSpan ConfigInterval = TimeSpan.FromSeconds(7);
     private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(30);
 
@@ -143,6 +148,7 @@ public static class AgentClient
         {
             machineId = MachineId,
             hostname = Environment.MachineName,
+            displayName = ConfigService.Config.DisplayName,
             version = AgentVersion
         });
         response.EnsureSuccessStatusCode();
@@ -240,6 +246,7 @@ public static class AgentClient
             {
                 machineId = MachineId,
                 currentVersion = ConfigService.Config.ProfileVersion,
+                displayName = ConfigService.Config.DisplayName,
                 restartReason = _restartReason
             })
         };

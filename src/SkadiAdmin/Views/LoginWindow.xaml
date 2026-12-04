@@ -13,26 +13,31 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <Image Width="56" Height="56" HorizontalAlignment="Center"
                Source="pack://application:,,,/Resources/icon.png" Margin="0,0,0,12"/>
 
-        <TextBlock Text="Skadi Admin" FontSize="22" FontWeight="Bold"
+        <TextBlock Grid.Row="1" Text="Skadi Admin" FontSize="22" FontWeight="Bold"
                    HorizontalAlignment="Center"/>
-        <TextBlock Text="Введите пароль для доступа" FontSize="12"
+        <TextBlock Grid.Row="2" Text="Введите пароль для доступа" FontSize="12"
                    Foreground="{StaticResource TextMuted}"
-                   HorizontalAlignment="Center" Margin="0,4,0,16"/>
+                   HorizontalAlignment="Center" Margin="0,4,0,4"/>
+        <TextBlock x:Name="VersionText" Grid.Row="3" FontSize="11"
+                   Foreground="{StaticResource TextMuted}"
+                   HorizontalAlignment="Center" Margin="0,0,0,12"/>
 
-        <PasswordBox x:Name="PasswordBox" Grid.Row="2" Height="34"
+        <PasswordBox x:Name="PasswordBox" Grid.Row="4" Height="34"
                      VerticalContentAlignment="Center"
                      KeyDown="PasswordBox_KeyDown"/>
 
-        <TextBlock x:Name="ErrorText" Grid.Row="3" Foreground="{StaticResource Danger}"
+        <TextBlock x:Name="ErrorText" Grid.Row="5" Foreground="{StaticResource Danger}"
                    Margin="0,8,0,0" Visibility="Collapsed"
                    Text="Неверный пароль" HorizontalAlignment="Center"/>
 
-        <Button Grid.Row="4" Content="Войти" Margin="0,14,0,0" Height="34"
+        <Button Grid.Row="6" Content="Войти" Margin="0,14,0,0" Height="34"
                 Style="{StaticResource AccentButton}"
                 IsDefault="True" Click="Login_Click"/>
     </Grid>

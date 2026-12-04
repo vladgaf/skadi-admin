@@ -29,6 +29,9 @@ public class AppConfig
     /// <summary>Источник правил: local | server | cache.</summary>
     public string Source { get; set; } = "local";
 
+    /// <summary>Понятное учителю имя компьютера; по умолчанию — ID машины.</summary>
+    public string DisplayName { get; set; } = "";
+
     public List<Rule> Rules { get; set; } = new();
 }
 
@@ -96,6 +99,7 @@ public static class ConfigService
                     File.ReadAllText(ConfigPath), JsonOptions) ?? new AppConfig();
                 // Секция могла отсутствовать в старых конфигах.
                 Config.NetworkRules ??= new NetworkRulesConfig();
+                ApplyDisplayName();
                 ApplyCacheIfNeeded();
                 return;
             }
@@ -106,6 +110,7 @@ public static class ConfigService
         }
 
         Config = CreateDefault();
+        ApplyDisplayName();
         Save();
     }
 
@@ -152,6 +157,29 @@ public static class ConfigService
 
     /// <summary>Инкремент версии конфига при изменениях из UI.</summary>
     public static void BumpVersion() => Config.ConfigVersion++;
+
+    /// <summary>
+    /// Имя компьютера для учителя: из displayname.txt (пишет установщик),
+    /// иначе — ID машины.
+    /// </summary>
+    private static void ApplyDisplayName()
+    {
+        if (!string.IsNullOrWhiteSpace(Config.DisplayName))
+            return;
+
+        var path = Path.Combine(DataDir, "displayname.txt");
+        try
+        {
+            if (File.Exists(path))
+                Config.DisplayName = File.ReadAllText(path).Trim();
+        }
+        catch
+        {
+            // Не смогли прочитать — возьмём ID машины.
+        }
+        if (string.IsNullOrWhiteSpace(Config.DisplayName))
+            Config.DisplayName = AgentClient.MachineId;
+    }
 
     private static AppConfig CreateDefault() => new()
     {

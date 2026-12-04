@@ -11,6 +11,7 @@ public partial class LoginWindow : Window
     {
         InitializeComponent();
         _requireMaster = requireMaster;
+        VersionText.Text = $"v{AgentClient.AgentVersion}";
         PasswordBox.Focus();
     }
 

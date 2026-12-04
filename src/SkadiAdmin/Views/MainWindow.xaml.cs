@@ -14,6 +14,14 @@ public partial class MainWindow : Window
         _isMaster = isMaster;
 
         RoleText.Text = isMaster ? "Режим учителя" : "Режим старшего ученика";
+        VersionText.Text = $"v{AgentClient.AgentVersion}";
+
+        // Вписываемся в экран: на 1366x768 окно 800px не помещается целиком.
+        var workArea = SystemParameters.WorkArea;
+        if (Height > workArea.Height - 20)
+            Height = Math.Max(MinHeight, workArea.Height - 20);
+        if (Width > workArea.Width - 20)
+            Width = Math.Max(MinWidth, workArea.Width - 20);
 
         _rules = new ObservableCollection<Rule>(ConfigService.Config.Rules);
         RulesGrid.ItemsSource = _rules;
@@ -41,6 +49,7 @@ public partial class MainWindow : Window
             SeniorPasswordBox.Password = ConfigService.Config.SeniorPassword;
             ServerUrlBox.Text = ConfigService.Config.ServerUrl;
             SecretBox.Text = ConfigService.Config.DiscoverySecret;
+            DisplayNameBox.Text = ConfigService.Config.DisplayName;
             UpdateFirewallStatus();
             UpdateServerStatus();
         }
@@ -201,6 +210,9 @@ public partial class MainWindow : Window
     {
         ConfigService.Config.ServerUrl = ServerUrlBox.Text.Trim();
         ConfigService.Config.DiscoverySecret = SecretBox.Text.Trim();
+        var displayName = DisplayNameBox.Text.Trim();
+        ConfigService.Config.DisplayName =
+            string.IsNullOrWhiteSpace(displayName) ? AgentClient.MachineId : displayName;
         ConfigService.BumpVersion();
         ConfigService.Save();
         Log.Info($"Сервер обновлён: {ConfigService.Config.ServerUrl}");
