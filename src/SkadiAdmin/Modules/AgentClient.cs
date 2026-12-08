@@ -69,6 +69,15 @@ public static class AgentClient
     private static async Task Safe(Func<Task> action)
     {
         try { await action(); }
+        // Учитель выключен или сеть упала — штатная ситуация, без стектрейса.
+        catch (HttpRequestException ex)
+        {
+            Log.Info($"AgentClient: сервер недоступен ({ex.Message})");
+        }
+        catch (TaskCanceledException)
+        {
+            Log.Info("AgentClient: таймаут запроса к серверу.");
+        }
         catch (Exception ex) { Log.Error("AgentClient", ex); }
     }
 
