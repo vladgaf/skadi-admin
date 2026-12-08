@@ -79,6 +79,11 @@ $blockRemote = Get-ComplementRanges $subnet
 Ensure-Rule "Skadi_Allow_Local" "dir=out action=allow remoteip=`"$subnet`""
 Ensure-Rule "Skadi_Block_External" "dir=out action=block remoteip=`"$blockRemote`""
 
+# Блокировка IPv6: v4-правила его не фильтруют, а телефонный хот-спот IPv6
+# раздаёт — без этого правила весь трафик идёт мимо блокировки.
+# Link-local (fe80::/10) не трогаем: наружу он не маршрутизируется.
+Ensure-Rule "Skadi_Block_External6" "dir=out action=block remoteip=`"2000::/3,64:ff9b::/96,64:ff9b:1::/48,fc00::/7`""
+
 # Входящие на порт обнаружения: учительский клиент стучится probe-запросом.
 # Включено сразу (в отличие от правил ограничений), только из подсети кабинета.
 $probeRule = "Skadi_Probe_5123"

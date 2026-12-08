@@ -14,6 +14,16 @@ namespace SkadiAdmin;
 /// </summary>
 public static class NetworkGuard
 {
+    /// <summary>
+    /// Правило блокировки IPv6: v4-правила IPv6 не фильтруют, а телефонный
+    /// хот-спот его раздаёт — без этого правила весь трафик шёл мимо блокировки.
+    /// </summary>
+    private const string V6BlockRule = "Skadi_Block_External6";
+
+    /// <summary>Весь маршрутизируемый IPv6: глобальный unicast, NAT64-префиксы, ULA.
+    /// Link-local (fe80::/10) не трогаем — за пределы линка он не выводит.</summary>
+    private const string V6BlockRemote = "2000::/3,64:ff9b::/96,64:ff9b:1::/48,fc00::/7";
+
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
     private static DispatcherTimer? _timer;
 
@@ -52,21 +62,41 @@ public static class NetworkGuard
     {
         var nr = ConfigService.Config.NetworkRules;
         Log.Info($"NetworkGuard: включаю правила ({nr.BlockRule}, {nr.AllowRule}).");
-        if (SetRulesEnabled(true))
-            return true;
-
-        // Правил нет (установщик их не создал) — пересоздаём сами по текущей сети.
-        Log.Info("NetworkGuard: правила не найдены, пересоздаю по текущей сети.");
-        if (!RecreateForCurrentNetwork())
-            return false;
-        return SetRulesEnabled(true);
+        if (!SetRulesEnabled(true))
+        {
+            // Правил нет (установщик их не создал) — пересоздаём сами по текущей сети.
+            Log.Info("NetworkGuard: правила не найдены, пересоздаю по текущей сети.");
+            if (!RecreateForCurrentNetwork())
+                return false;
+            if (!SetRulesEnabled(true))
+                return false;
+        }
+        return EnableV6Rule();
     }
 
     public static bool Disable()
     {
         var nr = ConfigService.Config.NetworkRules;
         Log.Info($"NetworkGuard: выключаю правила ({nr.BlockRule}, {nr.AllowRule}).");
+        // v6-правило тоже выключаем; если его нет — netsh просто вернёт ошибку.
+        RunNetsh($"advfirewall firewall set rule name=\"{V6BlockRule}\" new enable=no");
         return SetRulesEnabled(false);
+    }
+
+    /// <summary>Включает v6-блокировку, при отсутствии правила создаёт его
+    /// (установки до 0.2.2 его не имеют).</summary>
+    private static bool EnableV6Rule()
+    {
+        var existing = RunNetshWithOutput(
+            $"advfirewall firewall show rule name=\"{V6BlockRule}\"");
+        if (existing != null && existing.Contains(V6BlockRule))
+            return RunNetsh(
+                $"advfirewall firewall set rule name=\"{V6BlockRule}\" new enable=yes");
+
+        Log.Info("NetworkGuard: создаю правило IPv6-блокировки.");
+        return RunNetsh(
+            $"advfirewall firewall add rule name=\"{V6BlockRule}\" dir=out " +
+            $"action=block remoteip=\"{V6BlockRemote}\" enable=yes");
     }
 
     private static bool SetRulesEnabled(bool enabled)
